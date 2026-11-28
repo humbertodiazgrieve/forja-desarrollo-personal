@@ -1,5 +1,20 @@
 export type FitnessData = Record<string, unknown> & { schemaVersion: 1 };
 
+export type FitnessRecord = Record<string, unknown> & {
+  date: string;
+  weight: number;
+  source: string;
+  leanMass?: number | null;
+  /** Campo legado de Fitness OS; nunca se interpreta como masa magra. */
+  muscle?: number | null;
+  fat?: number | null;
+  fatPct?: number | null;
+  water?: number | null;
+  visceralIndex?: number | null;
+  bmi?: number | null;
+  bmrKcal?: number | null;
+};
+
 export function isTrustedFitnessMessage(
   eventOrigin: string,
   eventSource: MessageEventSource | null,
@@ -15,6 +30,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 function finiteOrNull(value: unknown, min = 0, max = 1_000_000) {
   return value === null || (typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max);
 }
+const optionalFiniteOrNull = (value: unknown, min = 0, max = 1_000_000) => value === undefined || finiteOrNull(value, min, max);
 const validDate = (value: unknown): value is string => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
@@ -40,13 +56,16 @@ export function validateFitnessData(value: unknown): FitnessData {
     if (!record(row) || !validDate(row.date) || dates.has(row.date))
       throw Error(`La medición ${index + 1} no tiene una fecha válida.`);
     dates.add(row.date);
-    if (!finiteOrNull(row.weight, 1, 500) || row.weight === null) throw Error(`El peso de la medición ${index + 1} no es válido.`);
-    for (const key of ['fat', 'muscle', 'water', 'fatPct'])
+    if (typeof row.weight !== 'number' || !finiteOrNull(row.weight, 1, 500)) throw Error(`El peso de la medición ${index + 1} no es válido.`);
+    for (const key of ['fat', 'water', 'fatPct'])
       if (!finiteOrNull(row[key], 0, 500)) throw Error(`Valor no válido en ${key}.`);
+    for (const key of ['muscle', 'leanMass', 'visceralIndex', 'bmi'])
+      if (!optionalFiniteOrNull(row[key], 0, 500)) throw Error(`Valor no válido en ${key}.`);
+    if (!optionalFiniteOrNull(row.bmrKcal, 0, 10_000)) throw Error('Valor no válido en bmrKcal.');
     if (typeof row.source !== 'string') throw Error('Cada medición debe indicar su fuente o condiciones.');
   }
   for (const [index, row] of list(value.runs).entries()) {
-    if (!record(row) || !validDate(row.date) || !finiteOrNull(row.km, 0, 1000) || row.km === null)
+    if (!record(row) || !validDate(row.date) || typeof row.km !== 'number' || !finiteOrNull(row.km, 0, 1000))
       throw Error(`La sesión de actividad ${index + 1} no es válida.`);
     for (const key of ['paceSec', 'avgHr', 'maxHr', 'durationSec', 'activeKcal', 'totalKcal'])
       if (!finiteOrNull(row[key], 0, 100_000)) throw Error(`Valor no válido en ${key}.`);
@@ -74,5 +93,25 @@ export function validateFitnessData(value: unknown): FitnessData {
   const detail = value.octDetail as Record<string, unknown>;
   for (const key of ['bmi', 'reportedFatFreeMass', 'visceralIndex', 'bmrKcal'])
     if (!finiteOrNull(detail[key], 0, 10_000)) throw Error(`Valor no válido en detalle: ${key}.`);
+  if (value.segmental !== undefined) {
+    const segmental = list(value.segmental);
+    for (const row of segmental) {
+      if (!record(row) || !validDate(row.date) || typeof row.source !== 'string') throw Error('Detalle segmentario no válido.');
+      for (const key of ['leanMass', 'fat']) {
+        if (!record(row[key])) throw Error('Detalle segmentario incompleto.');
+        for (const part of ['rightArm', 'leftArm', 'trunk', 'rightLeg', 'leftLeg', 'total'])
+          if (!optionalFiniteOrNull((row[key] as Record<string, unknown>)[part], 0, 10_000)) throw Error('Valor segmentario no válido.');
+      }
+    }
+  }
+  if (value.deviceRanges !== undefined) {
+    if (!record(value.deviceRanges)) throw Error('Rangos del dispositivo no válidos.');
+    const ranges = value.deviceRanges as Record<string, unknown>;
+    for (const key of ['weight', 'leanMass', 'fat', 'water', 'fatPct', 'bmi']) {
+      const range = ranges[key];
+      if (!Array.isArray(range) || range.length !== 2 || !range.every((entry) => finiteOrNull(entry, 0, 10_000))) throw Error('Rango del dispositivo no válido.');
+    }
+    if (!finiteOrNull(ranges.visceralIndexThreshold, 0, 10_000) || typeof ranges.note !== 'string') throw Error('Umbral del dispositivo no válido.');
+  }
   return value as FitnessData;
 }

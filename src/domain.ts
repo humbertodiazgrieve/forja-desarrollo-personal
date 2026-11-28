@@ -385,6 +385,43 @@ export function cumulativeFatEstimate(s: AppState, throughDate: string) {
     fraction: currentKcal / 7700,
   };
 }
+
+export type FatWeekSummary = {
+  start: string;
+  end: string;
+  recordedDays: number;
+  netKcal: number;
+  estimatedKg: number;
+  partial: boolean;
+};
+
+/** Weekly view of the same complete-day balances used by cumulativeFatEstimate. */
+export function weeklyFatBreakdown(s: AppState, throughDate: string) {
+  const grouped = new Map<string, { netKcal: number; days: Set<string> }>();
+  for (const date of Object.keys(s.records).sort()) {
+    if (date > throughDate) continue;
+    const balance = recordedCalorieBalance(s, date);
+    if (!balance) continue;
+    const start = weekStart(date);
+    const current = grouped.get(start) ?? { netKcal: 0, days: new Set<string>() };
+    current.netKcal += balance.balance;
+    current.days.add(date);
+    grouped.set(start, current);
+  }
+  const weeks: FatWeekSummary[] = [...grouped.entries()].map(([start, value]) => ({
+    start,
+    end: addDays(start, 6),
+    recordedDays: value.days.size,
+    netKcal: Math.round(value.netKcal * 100) / 100,
+    estimatedKg: Math.max(0, Math.round(value.netKcal * 100) / 100) / 7700,
+    partial: addDays(start, 6) > throughDate,
+  }));
+  weeks.sort((a, b) => a.start.localeCompare(b.start));
+  const positive = weeks.filter((week) => week.netKcal > 0);
+  const bestNetKcal = positive.length ? Math.max(...positive.map((week) => week.netKcal)) : null;
+  const best = bestNetKcal === null ? [] : positive.filter((week) => week.netKcal === bestNetKcal);
+  return { weeks, bestWeekStart: best[0]?.start ?? null, bestNetKcal, tiedBest: best.length > 1 };
+}
 export function recordedCalorieDeficit(s: AppState, date: string) {
   const consumption = s.records[date]?.calories,
     maintenance = s.calorieMaintenance?.[date];

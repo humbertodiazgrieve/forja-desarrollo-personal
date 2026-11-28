@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PageProps } from './ui';
 import { isTrustedFitnessMessage, validateFitnessData } from './performance/protocol';
+import { applyPerformanceMeasurements, PERFORMANCE_MEASUREMENT_VERSION } from './performance/data';
 
 type FitnessMessage = { channel: 'forja-fitness-os'; type: 'fitness:update'; data: unknown };
 
@@ -24,7 +25,11 @@ export function Performance({ state, update }: PageProps) {
         const data = validateFitnessData(message.data);
         setError('');
         update((draft) => {
-          draft.performanceData = data;
+          const alreadyMigrated = data.measurementSyncVersion === PERFORMANCE_MEASUREMENT_VERSION;
+          if (!alreadyMigrated) {
+            draft.measurements = applyPerformanceMeasurements(draft, data).measurements;
+            draft.performanceData = { ...data, measurementSyncVersion: PERFORMANCE_MEASUREMENT_VERSION };
+          } else draft.performanceData = data;
         });
       } catch (e) {
         setError(e instanceof Error ? e.message : 'No se aceptaron los datos de Fitness OS.');

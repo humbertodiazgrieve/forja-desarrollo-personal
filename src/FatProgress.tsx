@@ -1,11 +1,13 @@
 import { useId } from 'react';
-import { cumulativeFatEstimate, type AppState } from './domain';
+import { cumulativeFatEstimate, formatDate, type AppState, weeklyFatBreakdown } from './domain';
 
 const number = (value: number) => value.toLocaleString('es-PE', { maximumFractionDigits: 2 });
+const weekLabel = (start: string, end: string) => `${formatDate(start, { day: 'numeric', month: 'short' })}–${formatDate(end, { day: 'numeric', month: 'short', year: 'numeric' })}`;
 
 /** The illustration represents only the current kilogram; completed ones remain in the tally. */
 export function FatProgress({ state, date }: { state: AppState; date: string }) {
   const progress = cumulativeFatEstimate(state, date);
+  const weekly = weeklyFatBreakdown(state, date);
   const id = useId();
   const shape =
     'M90 8 C88 40 42 54 31 94 C14 151 41 192 90 192 C141 192 166 151 149 106 C143 87 130 74 120 65 C124 93 109 99 105 83 C99 61 111 37 90 8 Z';
@@ -83,6 +85,34 @@ export function FatProgress({ state, date }: { state: AppState; date: string }) 
           {number(progress.netKcal)} kcal en {progress.recordedDays} días completos hasta {date}.
           Los superávits restan; los días incompletos no cuentan.
         </p>
+        <div className="fat-progress-weekly" aria-labelledby={`${id}-weekly-title`}>
+          <h3 id={`${id}-weekly-title`}>Desglose semanal</h3>
+          <p className="muted">
+            Semanas de lunes a domingo. Se muestran solo días completos con consumo y gasto; la semana en curso puede estar parcial.
+          </p>
+          {!weekly.weeks.length ? (
+            <p className="muted">Todavía no hay balances diarios completos.</p>
+          ) : (
+            <>
+              {weekly.bestNetKcal === null ? <p className="muted">Sin semanas con déficit neto registrado.</p> : <p className="fat-progress-best">Mayor estimación semanal: {weekly.weeks.filter((week) => week.netKcal === weekly.bestNetKcal).map((week) => weekLabel(week.start, week.end)).join(' · ')} · {number(weekly.bestNetKcal / 7700)} kg{weekly.tiedBest ? ' (empate)' : ''}</p>}
+              <div className="table-wrap" tabIndex={0} role="region" aria-label="Desglose semanal de grasa estimada">
+                <table>
+                  <thead>
+                    <tr><th scope="col">Semana</th><th scope="col">Días completos</th><th scope="col">Balance neto</th><th scope="col">Kg estimados</th><th scope="col">Nota</th></tr>
+                  </thead>
+                  <tbody>
+                    {weekly.weeks.map((week) => {
+                      const isBest = weekly.bestNetKcal !== null && week.netKcal === weekly.bestNetKcal;
+                      const notes = [isBest ? (weekly.tiedBest ? 'Empate: mayor balance positivo' : 'Semana que más quemó') : '', week.partial ? 'Semana actual parcial' : ''].filter(Boolean).join(' · ');
+                      return <tr key={week.start} className={isBest ? 'fat-progress-best-row' : undefined}><th scope="row">{weekLabel(week.start, week.end)}</th><td>{week.recordedDays}</td><td>{number(week.netKcal)} kcal</td><td>{number(week.estimatedKg)} kg</td><td>{notes}</td></tr>;
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <p className="muted">Los kg semanales son una referencia de cada balance positivo; no se suman al acumulado, porque los superávits de otras semanas siguen restando del balance global.</p>
+            </>
+          )}
+        </div>
       </div>
     </section>
   );

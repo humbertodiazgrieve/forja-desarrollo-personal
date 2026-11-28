@@ -1880,6 +1880,20 @@ main {
 .table-wrap {
   overflow: auto;
 }
+.table-wrap[role='region'] {
+  max-width: 100%;
+}
+.fat-progress-weekly .table-wrap th {
+  position: sticky;
+  top: 0;
+  background: #191d18;
+  z-index: 1;
+}
+.fat-progress-weekly {
+  margin-top: 24px;
+  border-top: 1px solid #ffffff10;
+  padding-top: 18px;
+}
 table {
   border-collapse: collapse;
   width: 100%;
@@ -2970,7 +2984,7 @@ dialog::backdrop {
   display: grid;
   grid-template-columns: 180px minmax(0, 1fr);
   gap: 30px;
-  align-items: center;
+  align-items: start;
   background: radial-gradient(ellipse at 0% 100%, #80603520, transparent 65%), var(--panel);
 }
 .fat-progress-art {
@@ -3015,6 +3029,25 @@ dialog::backdrop {
 .fat-progress-copy .notice {
   margin-bottom: 0;
   line-height: 1.6;
+}
+.fat-progress-best {
+  color: var(--gold);
+  font-weight: 600;
+  margin: 14px 0 10px;
+}
+.fat-progress-best-row th,
+.fat-progress-best-row td {
+  color: var(--gold);
+}
+.fat-progress-weekly .table-wrap {
+  max-width: 100%;
+  margin-top: 10px;
+}
+.fat-progress-weekly table {
+  min-width: 640px;
+}
+.fat-progress-weekly th {
+  white-space: nowrap;
 }
 @media (max-width: 600px) {
   .fat-progress {

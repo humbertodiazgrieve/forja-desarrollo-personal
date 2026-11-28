@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { cumulativeFatEstimate, initialState } from './domain';
+import { cumulativeFatEstimate, initialState, weeklyFatBreakdown } from './domain';
 import { FatProgress } from './FatProgress';
 import { Calories } from './Calories';
 import { Home } from './Home';
@@ -74,5 +74,51 @@ describe('Cumulative estimated fat progress', () => {
       expect(markup).toContain('Grasa quemada estimada');
       expect(markup).toContain('aria-valuenow="50"');
     }
+  });
+
+  it('groups complete balances Monday through Sunday and marks partial weeks', () => {
+    const state = initialState('2026-09-08');
+    const set = (day: string, balance: number) => {
+      state.records[day] = { calories: 20000 };
+      state.calorieExpenditure ??= {};
+      state.calorieExpenditure[day] = 20000 + balance;
+    };
+    set('2026-09-06', 7700); // Sunday belongs to the week starting Sep 1.
+    set('2026-09-07', 3850); // Monday starts a new week.
+    set('2026-09-10', 5000); // Future relative to throughDate; excluded.
+    const result = weeklyFatBreakdown(state, '2026-09-08');
+    expect(result.weeks).toMatchObject([
+      { start: '2026-08-31', end: '2026-09-06', recordedDays: 1, netKcal: 7700, partial: false },
+      { start: '2026-09-07', end: '2026-09-13', recordedDays: 1, netKcal: 3850, partial: true },
+    ]);
+  });
+
+  it('handles year boundaries, negative weeks and incomplete days', () => {
+    const state = initialState('2027-01-04');
+    const set = (day: string, balance: number, complete = true) => {
+      state.records[day] = complete ? { calories: 20000 } : { calories: 20000 };
+      if (complete) { state.calorieExpenditure ??= {}; state.calorieExpenditure[day] = 20000 + balance; }
+    };
+    set('2026-12-31', 3850); set('2027-01-01', 3850); // one cross-year week
+    set('2027-01-03', -1000); set('2027-01-04', -2000); set('2027-01-02', 0, false);
+    const tied = weeklyFatBreakdown(state, '2027-01-04');
+    expect(tied.weeks[0]).toMatchObject({ start: '2026-12-28', end: '2027-01-03', recordedDays: 3, netKcal: 6700 });
+    expect(tied.weeks[1]).toMatchObject({ start: '2027-01-04', recordedDays: 1, netKcal: -2000 });
+    expect(tied.bestWeekStart).toBe('2026-12-28');
+    expect(tied.weeks[0].estimatedKg).toBeCloseTo(6700 / 7700);
+    expect(tied.weeks.some((week) => week.netKcal <= 0)).toBe(true);
+  });
+
+  it('documents tied best weeks and no winner when all balances are non-positive', () => {
+    const state = initialState('2026-12-31');
+    const set = (day: string, balance: number) => { state.records[day] = { calories: 20000 }; state.calorieExpenditure ??= {}; state.calorieExpenditure[day] = 20000 + balance; };
+    set('2026-12-14', 3850); set('2026-12-15', 3850); set('2026-12-21', 3850); set('2026-12-22', 3850);
+    const tied = weeklyFatBreakdown(state, '2026-12-31');
+    expect(tied.bestNetKcal).toBe(7700);
+    expect(tied.tiedBest).toBe(true);
+    const negative = initialState('2026-12-31');
+    negative.records['2026-12-21'] = { calories: 20000 };
+    negative.calorieExpenditure = { '2026-12-21': 19000 };
+    expect(weeklyFatBreakdown(negative, '2026-12-31').bestNetKcal).toBeNull();
   });
 });
