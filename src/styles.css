@@ -3043,11 +3043,63 @@ dialog::backdrop {
   max-width: 100%;
   margin-top: 10px;
 }
+.fat-progress-weekly-layout {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  min-inline-size: 0;
+}
+.fat-progress-weekly {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+}
+.fat-progress-weekly-flame,
+.fat-progress-weekly-table {
+  min-inline-size: 0;
+}
+.fat-progress-weekly-flame {
+  text-align: center;
+}
+.fat-progress-weekly-flame .fat-progress-art {
+  width: 132px;
+  margin-inline: auto;
+}
+.fat-progress-weekly-flame .fat-progress-art svg {
+  max-height: 150px;
+}
+.fat-progress-weekly-flame h4 {
+  margin: 10px 0 2px;
+  color: var(--text);
+}
+.fat-progress-weekly-flame > strong {
+  color: var(--gold);
+  font-size: 22px;
+}
 .fat-progress-weekly table {
   min-width: 640px;
 }
 .fat-progress-weekly th {
   white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .fat-progress-weekly-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fat-progress-weekly-flame {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+    text-align: left;
+  }
+  .fat-progress-weekly-flame .fat-progress-art {
+    grid-row: span 3;
+    width: 112px;
+  }
+  .fat-progress-weekly-flame .fat-progress-art svg {
+    max-height: 130px;
+  }
 }
 @media (max-width: 600px) {
   .fat-progress {

@@ -390,6 +390,8 @@ export type FatWeekSummary = {
   start: string;
   end: string;
   recordedDays: number;
+  consumptionKcal: number;
+  expenditureKcal: number;
   netKcal: number;
   estimatedKg: number;
   partial: boolean;
@@ -397,13 +399,15 @@ export type FatWeekSummary = {
 
 /** Weekly view of the same complete-day balances used by cumulativeFatEstimate. */
 export function weeklyFatBreakdown(s: AppState, throughDate: string) {
-  const grouped = new Map<string, { netKcal: number; days: Set<string> }>();
+  const grouped = new Map<string, { consumptionKcal: number; expenditureKcal: number; netKcal: number; days: Set<string> }>();
   for (const date of Object.keys(s.records).sort()) {
     if (date > throughDate) continue;
     const balance = recordedCalorieBalance(s, date);
     if (!balance) continue;
     const start = weekStart(date);
-    const current = grouped.get(start) ?? { netKcal: 0, days: new Set<string>() };
+    const current = grouped.get(start) ?? { consumptionKcal: 0, expenditureKcal: 0, netKcal: 0, days: new Set<string>() };
+    current.consumptionKcal += balance.consumption;
+    current.expenditureKcal += balance.expenditure;
     current.netKcal += balance.balance;
     current.days.add(date);
     grouped.set(start, current);
@@ -412,6 +416,8 @@ export function weeklyFatBreakdown(s: AppState, throughDate: string) {
     start,
     end: addDays(start, 6),
     recordedDays: value.days.size,
+    consumptionKcal: Math.round(value.consumptionKcal * 100) / 100,
+    expenditureKcal: Math.round(value.expenditureKcal * 100) / 100,
     netKcal: Math.round(value.netKcal * 100) / 100,
     estimatedKg: Math.max(0, Math.round(value.netKcal * 100) / 100) / 7700,
     partial: addDays(start, 6) > throughDate,

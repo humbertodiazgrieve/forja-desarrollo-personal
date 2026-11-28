@@ -61,6 +61,44 @@ describe('Cumulative estimated fat progress', () => {
     expect(markup).toContain('1 kg completo');
     expect(markup).toContain('Próximo hito: 2 kg');
   });
+  it('labels weekly deficit and estimated fat, showing surplus without negative fat', () => {
+    const deficitMarkup = renderToStaticMarkup(<FatProgress state={fixture([3850])} date={date} />);
+    expect(deficitMarkup).toContain('Déficit calórico y grasa estimada por semana');
+    expect(deficitMarkup).toContain('Déficit calórico (kcal)');
+    expect(deficitMarkup).toContain('Consumo (kcal)');
+    expect(deficitMarkup).toContain('Gasto total (kcal)');
+    expect(deficitMarkup).toContain('Grasa estimada (kg)');
+    expect(deficitMarkup).toContain('0.5 kg');
+    const flameIds = [...deficitMarkup.matchAll(/id="([^"]+-shape)"/g)].map((match) => match[1]);
+    expect(new Set(flameIds).size).toBe(2);
+    const surplusMarkup = renderToStaticMarkup(<FatProgress state={fixture([-1000])} date={date} />);
+    expect(surplusMarkup).toContain('Superávit');
+    expect(surplusMarkup).toContain('0 kg');
+    expect(renderToStaticMarkup(<FatProgress state={fixture([])} date={date} />)).toContain('Sin registros completos');
+    const overOne = initialState('2026-09-03');
+    overOne.records['2026-09-01'] = { calories: 20000 };
+    overOne.calorieExpenditure = { '2026-09-01': 35400 };
+    const overOneMarkup = renderToStaticMarkup(<FatProgress state={overOne} date="2026-09-03" />);
+    const overOneFlame = overOneMarkup.split('<div class="fat-progress-weekly-flame">')[1].split('<div class="fat-progress-weekly-table">')[0];
+    expect(overOneFlame).toContain('<strong>2 kg</strong>');
+    expect(overOneFlame).toContain('height="184"');
+
+    const priorWeek = initialState('2026-09-07');
+    priorWeek.records['2026-09-01'] = { calories: 20000 };
+    priorWeek.calorieExpenditure = { '2026-09-01': 27700 };
+    const priorMarkup = renderToStaticMarkup(<FatProgress state={priorWeek} date="2026-09-07" />);
+    const priorFlame = priorMarkup.split('<div class="fat-progress-weekly-flame">')[1].split('<div class="fat-progress-weekly-table">')[0];
+    expect(priorFlame).toContain('<strong>0 kg</strong>');
+    expect(priorFlame).toContain('Sin registros completos');
+
+    const weeklySurplus = initialState('2026-09-03');
+    weeklySurplus.records['2026-09-01'] = { calories: 20000 };
+    weeklySurplus.calorieExpenditure = { '2026-09-01': 19000 };
+    const surplusWeekMarkup = renderToStaticMarkup(<FatProgress state={weeklySurplus} date="2026-09-03" />);
+    const surplusFlame = surplusWeekMarkup.split('<div class="fat-progress-weekly-flame">')[1].split('<div class="fat-progress-weekly-table">')[0];
+    expect(surplusFlame).toContain('<strong>0 kg</strong>');
+    expect(surplusFlame).toContain('Superávit neto');
+  });
   it('shows the shared visual on both pages', () => {
     const props = {
       state: fixture([3850]),
@@ -88,8 +126,8 @@ describe('Cumulative estimated fat progress', () => {
     set('2026-09-10', 5000); // Future relative to throughDate; excluded.
     const result = weeklyFatBreakdown(state, '2026-09-08');
     expect(result.weeks).toMatchObject([
-      { start: '2026-08-31', end: '2026-09-06', recordedDays: 1, netKcal: 7700, partial: false },
-      { start: '2026-09-07', end: '2026-09-13', recordedDays: 1, netKcal: 3850, partial: true },
+      { start: '2026-08-31', end: '2026-09-06', recordedDays: 1, consumptionKcal: 20000, expenditureKcal: 27700, netKcal: 7700, partial: false },
+      { start: '2026-09-07', end: '2026-09-13', recordedDays: 1, consumptionKcal: 20000, expenditureKcal: 23850, netKcal: 3850, partial: true },
     ]);
   });
 
